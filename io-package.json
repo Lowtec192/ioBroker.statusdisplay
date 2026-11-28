@@ -1,0 +1,141 @@
+{
+    "common": {
+        "name": "statusdisplay",
+        "version": "0.0.2",
+        "news": {
+            "0.0.2": {
+                "en": "Own priority text per slave (slaves.<serial>.prio, display firmware 3.18)",
+                "de": "Eigener Prioritätstext je Slave (slaves.<serial>.prio, Display-Firmware 3.18)",
+                "ru": "Own priority text per slave (slaves.<serial>.prio, display firmware 3.18)",
+                "pt": "Own priority text per slave (slaves.<serial>.prio, display firmware 3.18)",
+                "nl": "Own priority text per slave (slaves.<serial>.prio, display firmware 3.18)",
+                "fr": "Own priority text per slave (slaves.<serial>.prio, display firmware 3.18)",
+                "it": "Own priority text per slave (slaves.<serial>.prio, display firmware 3.18)",
+                "es": "Own priority text per slave (slaves.<serial>.prio, display firmware 3.18)",
+                "pl": "Own priority text per slave (slaves.<serial>.prio, display firmware 3.18)",
+                "uk": "Own priority text per slave (slaves.<serial>.prio, display firmware 3.18)",
+                "zh-cn": "Own priority text per slave (slaves.<serial>.prio, display firmware 3.18)"
+            },
+            "0.0.1": {
+                "en": "initial release",
+                "de": "Erstveröffentlichung",
+                "ru": "Начальная версия",
+                "pt": "lançamento inicial",
+                "nl": "Eerste uitgave",
+                "fr": "Première version",
+                "it": "Versione iniziale",
+                "es": "Versión inicial",
+                "pl": "Pierwsze wydanie",
+                "uk": "Початкова версія",
+                "zh-cn": "首次出版"
+            }
+        },
+        "titleLang": {
+            "en": "Statusdisplay",
+            "de": "Statusdisplay",
+            "ru": "Statusdisplay",
+            "pt": "Statusdisplay",
+            "nl": "Statusdisplay",
+            "fr": "Statusdisplay",
+            "it": "Statusdisplay",
+            "es": "Statusdisplay",
+            "pl": "Statusdisplay",
+            "uk": "Statusdisplay",
+            "zh-cn": "Statusdisplay"
+        },
+        "desc": {
+            "en": "Control and read the MAX7219 status display (ESP32) via REST",
+            "de": "MAX7219-Statusdisplay (ESP32) per REST steuern und auslesen",
+            "ru": "Control and read the MAX7219 status display (ESP32) via REST",
+            "pt": "Control and read the MAX7219 status display (ESP32) via REST",
+            "nl": "Control and read the MAX7219 status display (ESP32) via REST",
+            "fr": "Control and read the MAX7219 status display (ESP32) via REST",
+            "it": "Control and read the MAX7219 status display (ESP32) via REST",
+            "es": "Control and read the MAX7219 status display (ESP32) via REST",
+            "pl": "Control and read the MAX7219 status display (ESP32) via REST",
+            "uk": "Control and read the MAX7219 status display (ESP32) via REST",
+            "zh-cn": "Control and read the MAX7219 status display (ESP32) via REST"
+        },
+        "authors": [
+            "Lowtec <github@lowtec-tutorials.de>"
+        ],
+        "keywords": [
+            "statusdisplay",
+            "max7219",
+            "esp32",
+            "led-matrix"
+        ],
+        "licenseInformation": {
+            "type": "free",
+            "license": "MIT"
+        },
+        "platform": "Javascript/Node.js",
+        "icon": "statusdisplay.png",
+        "enabled": true,
+        "extIcon": "https://raw.githubusercontent.com/Lowtec192/ioBroker.statusdisplay/main/admin/statusdisplay.png",
+        "readme": "https://github.com/Lowtec192/ioBroker.statusdisplay/blob/main/README.md",
+        "loglevel": "info",
+        "tier": 3,
+        "mode": "daemon",
+        "type": "hardware",
+        "compact": true,
+        "connectionType": "local",
+        "dataSource": "poll",
+        "adminUI": {
+            "config": "json"
+        },
+        "dependencies": [
+            {
+                "js-controller": ">=6.0.11"
+            }
+        ],
+        "globalDependencies": [
+            {
+                "admin": ">=7.0.23"
+            }
+        ],
+        "messagebox": true
+    },
+    "native": {
+        "host": "",
+        "apiKey": "",
+        "user": "",
+        "password": "",
+        "interval": 10,
+        "resend": 60,
+        "timeout": 5,
+        "services": []
+    },
+    "objects": [],
+    "instanceObjects": [
+        {
+            "_id": "info",
+            "type": "channel",
+            "common": {
+                "name": "Information"
+            },
+            "native": {}
+        },
+        {
+            "_id": "info.connection",
+            "type": "state",
+            "common": {
+                "role": "indicator.connected",
+                "name": "Device or service connected",
+                "type": "boolean",
+                "read": true,
+                "write": false,
+                "def": false
+            },
+            "native": {}
+        }
+    ],
+    "encryptedNative": [
+        "apiKey",
+        "password"
+    ],
+    "protectedNative": [
+        "apiKey",
+        "password"
+    ]
+}

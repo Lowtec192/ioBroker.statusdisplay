@@ -1,0 +1,48 @@
+{
+    "cli": true,
+    "target": "directory",
+    "adapterName": "statusdisplay",
+    "title": "Statusdisplay",
+    "description": "MAX7219-Statusdisplay (ESP32) per REST steuern und auslesen",
+    "keywords": [
+        "statusdisplay",
+        "max7219",
+        "esp32",
+        "led-matrix"
+    ],
+    "expert": "yes",
+    "features": [
+        "adapter"
+    ],
+    "adminFeatures": [],
+    "type": "hardware",
+    "startMode": "daemon",
+    "connectionType": "local",
+    "dataSource": "poll",
+    "connectionIndicator": "yes",
+    "language": "JavaScript",
+    "nodeVersion": "20",
+    "adminUi": "json",
+    "tools": [
+        "ESLint",
+        "type checking"
+    ],
+    "eslintConfig": "official",
+    "indentation": "Space (4)",
+    "quotes": "single",
+    "authorName": "Lowtec",
+    "authorGithub": "Lowtec192",
+    "authorEmail": "github@lowtec-tutorials.de",
+    "gitRemoteProtocol": "HTTPS",
+    "gitCommit": "no",
+    "defaultBranch": "main",
+    "license": "MIT License",
+    "dependabot": "no",
+    "releaseScript": "no",
+    "devServer": "no",
+    "contributors": [
+        "Claude (Anthropic)"
+    ],
+    "replay": "/home/claude/adapter/answers.json",
+    "creatorVersion": "3.1.5"
+}

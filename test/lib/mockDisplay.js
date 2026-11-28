@@ -1,0 +1,234 @@
+'use strict';
+
+/**
+ * Nachbildung der REST-API des Statusdisplays (Firmware 3.16) fuer Tests.
+ * Verhalten wie Web.cpp: X-API-Key / Basic-Auth, {"ok":false,"msg":..} mit HTTP 400.
+ */
+const http = require('node:http');
+
+function createMockDisplay(opts = {}) {
+    const st = {
+        device: 'statusdisplay',
+        version: '3.16',
+        build: '28.11.2026 08:00',
+        host: 'statusdisplay',
+        ip: '127.0.0.1',
+        rssi: -55,
+        uptime: 1234,
+        heap: 150000,
+        heap_block: 90000,
+        role: 'master',
+        serial: 'A1B2C3',
+        mode: 'auto',
+        screen: 'clock',
+        brightness: 6,
+        bright_auto: true,
+        on: true,
+        sched_off: false,
+        sched_rule: -1,
+        page: 1,
+        prio: '',
+        prio_blink: false,
+        ticker: '',
+        services_on: true,
+        text_on: true,
+        rss_on: false,
+        services: [
+            { key: 'server', label: '--', s: '', stale: true },
+            { key: 'temp', label: '--', s: '', stale: true },
+        ],
+        faults_pending: true,
+        faults: [{ key: 'svc:server', text: 'server: Fehler', alarm: false }],
+        alarm: '',
+        sensors: [{ serial: 'D4E5F6', name: 'Rack', chip: 'BME680', temp: 23.4, hum: 41, press: 1002.3, gas: 120.5, age: 3, alarm: false, warm: true }],
+        slaves: [{ serial: 'B7C8D9', name: 'Flur', online: true, paired: true, modules: 8, rssi: -60, fw: '3.18', outdated: false, led: 'g', prio: '' }],
+    };
+    const log = [];
+    const svcValues = {};
+    let beeps = [];
+    const cfg = { apiKey: opts.apiKey || '', user: opts.user || '', pass: opts.pass || '' };
+
+    const reply = (res, code, obj) => {
+        res.writeHead(code, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(obj));
+    };
+    const ok = (res, msg) => reply(res, 200, msg ? { ok: true, msg } : { ok: true });
+    const bad = (res, msg) => reply(res, 400, { ok: false, msg });
+
+    const authOk = req => {
+        if (!cfg.apiKey && !cfg.pass) {
+            return true;
+        }
+        if (cfg.apiKey && req.headers['x-api-key'] === cfg.apiKey) {
+            return true;
+        }
+        const a = req.headers.authorization || '';
+        if (cfg.pass && a === `Basic ${Buffer.from(`${cfg.user}:${cfg.pass}`).toString('base64')}`) {
+            return true;
+        }
+        return false;
+    };
+
+    const server = http.createServer((req, res) => {
+        let body = '';
+        req.on('data', c => (body += c));
+        req.on('end', () => {
+            const url = new URL(req.url, 'http://x');
+            log.push({ method: req.method, path: url.pathname, body, type: req.headers['content-type'] || '' });
+            if (server.down) {
+                req.socket.destroy();
+                return;
+            }
+            if (!authOk(req)) {
+                res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Statusdisplay"', 'Content-Type': 'text/plain' });
+                res.end('401');
+                return;
+            }
+            let j = {};
+            if (body && body.startsWith('{')) {
+                try {
+                    j = JSON.parse(body);
+                } catch {
+                    return bad(res, 'kein JSON');
+                }
+            }
+            const p = url.pathname;
+            if (p === '/api/status' && req.method === 'GET') {
+                return reply(res, 200, st);
+            }
+            if (p === '/api/cmd') {
+                if (typeof j.mode === 'string' && ['auto', 'clock', 'overview', 'news', 'off'].includes(j.mode)) {
+                    st.mode = j.mode;
+                    st.on = j.mode !== 'off';
+                }
+                if (typeof j.brightness === 'number') {
+                    if (j.brightness < 0) {
+                        st.bright_auto = true;
+                    } else {
+                        st.bright_auto = false;
+                        st.brightness = j.brightness;
+                    }
+                }
+                if (j.clear) {
+                    st.ticker = '';
+                }
+                if (typeof j.prio_clear === 'string') {
+                    const sl = st.slaves.find(s => s.serial === j.prio_clear || s.name === j.prio_clear);
+                    if (!sl) {
+                        return bad(res, `unbekanntes Display: ${j.prio_clear}`);
+                    }
+                    sl.prio = '';
+                } else if (j.prio_clear) {
+                    st.prio = '';
+                    st.prio_blink = false;
+                }
+                for (const k of ['services_on', 'text_on', 'rss_on']) {
+                    if (typeof j[k] === 'boolean') {
+                        st[k] = j[k];
+                    }
+                }
+                return ok(res);
+            }
+            if (p === '/api/text') {
+                if (typeof j.text !== 'string' || (!j.text && !j.prio)) {
+                    return bad(res, "Feld 'text' fehlt");
+                }
+                if (j.zone !== undefined) {
+                    const sl = st.slaves.find(s => s.serial === String(j.zone) || s.name === j.zone);
+                    if (!j.prio) {
+                        return bad(res, "'zone' gibt es nur zusammen mit prio:true");
+                    }
+                    if (!sl) {
+                        return bad(res, `unbekanntes Display: ${j.zone}`);
+                    }
+                    sl.prio = j.text;
+                    sl.prio_blink = !!j.blink;
+                    return ok(res);
+                }
+                if (!j.prio && !st.text_on) {
+                    return bad(res, "Lauftexte sind ausgeschaltet (Schalter 'aktiv')");
+                }
+                if (j.prio) {
+                    st.prio = j.text;
+                    st.prio_blink = !!j.blink;
+                } else {
+                    st.ticker = j.text;
+                }
+                return ok(res);
+            }
+            if (p === '/api/beep') {
+                if (j.ack) {
+                    st.faults_pending = false;
+                    return ok(res, 'quittiert');
+                }
+                if (typeof j.play === 'string') {
+                    beeps.push(j.play);
+                    return ok(res, 'GPIO 16');
+                }
+                return bad(res, 'unbekannt');
+            }
+            if (p === '/api/reboot') {
+                return ok(res);
+            }
+            if (p.startsWith('/api/svc/')) {
+                const key = decodeURIComponent(p.slice(9));
+                svcValues[key] = body;
+                const sv = st.services.find(s => s.key === key);
+                if (!sv) {
+                    return ok(res, 'empfangen, aber kein Dienst mit diesem Namen (siehe Einstellungen -> Empfangene Werte)');
+                }
+                sv.stale = false;
+                if (/^-?\d+(\.\d+)?$/.test(body)) {
+                    sv.v = parseFloat(body);
+                    sv.label = body;
+                    sv.s = '';
+                } else if (['ok', 'warn', 'err'].includes(body)) {
+                    sv.s = body;
+                    sv.label = body;
+                    delete sv.v;
+                } else {
+                    sv.label = body.startsWith('{') ? JSON.parse(body).t : body;
+                    sv.s = '';
+                    delete sv.v;
+                }
+                return ok(res);
+            }
+            res.writeHead(404, { 'Content-Type': 'text/plain' });
+            res.end('nicht gefunden');
+        });
+    });
+    server.down = false;
+
+    return {
+        state: st,
+        log,
+        svcValues,
+        get beeps() {
+            return beeps;
+        },
+        clearLog() {
+            log.length = 0;
+            beeps = [];
+        },
+        setDown(v) {
+            server.down = v;
+        },
+        listen(port = 0) {
+            return new Promise(r => server.listen(port, '127.0.0.1', () => r(server.address().port)));
+        },
+        close() {
+            return new Promise(r => {
+                server.closeAllConnections && server.closeAllConnections();
+                server.close(() => r());
+            });
+        },
+    };
+}
+
+module.exports = { createMockDisplay };
+
+// Einzeln starten: node test/lib/mockDisplay.js 8099 [apikey]
+if (require.main === module) {
+    const m = createMockDisplay({ apiKey: process.argv[3] || '' });
+    m.listen(parseInt(process.argv[2] || '8099', 10)).then(p => console.log(`Mock-Display auf http://127.0.0.1:${p}`));
+}

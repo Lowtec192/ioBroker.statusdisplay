@@ -1,6 +1,6 @@
 {
   "name": "iobroker.statusdisplay",
-  "version": "0.0.2",
+  "version": "0.1.0",
   "description": "MAX7219-Statusdisplay (ESP32) per REST steuern und auslesen",
   "author": {
     "name": "Lowtec",

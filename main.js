@@ -1,12 +1,12 @@
 'use strict';
 
 /*
- * ioBroker-Adapter fuer das MAX7219-Statusdisplay (Seeed XIAO ESP32-C6).
+ * ioBroker-Adapter fuer das MAX7219-Statusdisplay (Seeed XIAO ESP32-C6 / ESP32-S3).
  *
  * Spricht direkt die REST-API des Displays an:
  *   - holt alle <interval> s GET /api/status und legt alles als Datenpunkte ab
- *     (Anzeige, Stoerungen, Dienste, Sensoren, Slaves)
- *   - nimmt Befehle ueber beschreibbare Datenpunkte entgegen (/api/cmd, /api/text, /api/beep)
+ *     (Anzeige, Stoerungen, Dienste, Sensoren, Slaves, Klipper-Drucker, Firmware-Update)
+ *   - nimmt Befehle ueber beschreibbare Datenpunkte entgegen (/api/cmd, /api/text, /api/beep, /api/online)
  *   - schickt Werte beliebiger ioBroker-Datenpunkte an Dienste des Displays (/api/svc/<name>)
  */
 
@@ -19,6 +19,17 @@ const MODES = { auto: 'Automatik', clock: 'Uhr', overview: 'Uebersicht', news: '
 const BEEPS = { info: 'Info', ok: 'OK', fehler: 'Fehler', stoerung: 'Stoerung', alarm: 'Alarm' };
 const SVC_STATUS = { ok: 'ok', warn: 'Warnung', err: 'Fehler' };
 const LED_COLORS = { r: 'rot', g: 'gruen', b: 'blau', y: 'gelb', w: 'weiss' };
+const PRINTER_STATES = {
+    standby: 'bereit',
+    printing: 'druckt',
+    paused: 'pausiert',
+    complete: 'fertig',
+    cancelled: 'abgebrochen',
+    error: 'Fehler',
+};
+/** Lauftext-Tempo (ms pro Pixel), wie SCROLL_MIN/SCROLL_MAX in der Firmware */
+const SCROLL_MIN = 10;
+const SCROLL_MAX = 120;
 
 /**
  * @param {ioBroker.CommonType} type Typ
@@ -55,6 +66,13 @@ const STATIC_OBJECTS = {
     'info.uptime': st('number', 'value.interval', 'Laufzeit seit Start', { unit: 's' }),
     'info.heap': st('number', 'value', 'Freier Speicher', { unit: 'B' }),
     'info.heapBlock': st('number', 'value', 'Groesster freier Block', { unit: 'B' }),
+    'info.board': st('string', 'text', 'Board'),
+    'info.load': st('number', 'value', 'Last der Hauptschleife', { unit: '%' }),
+    'info.fps': st('number', 'value', 'Bilder je Sekunde', { unit: 'fps' }),
+    'info.updateAvailable': st('boolean', 'indicator.maintenance', 'Neue Firmware auf GitHub'),
+    'info.latestVersion': st('string', 'text', 'Neueste Firmware auf GitHub', {
+        desc: 'leer = aktuell oder unbekannt',
+    }),
     'info.role': st('string', 'text', 'Rolle im Verbund', {
         states: { master: 'Master', slave: 'Slave', solo: 'Einzeln' },
     }),
@@ -87,6 +105,14 @@ const STATIC_OBJECTS = {
     'display.servicesOn': st('boolean', 'switch.enable', 'Dienste anzeigen', rw),
     'display.textOn': st('boolean', 'switch.enable', 'Lauftexte aktiv', rw),
     'display.rssOn': st('boolean', 'switch.enable', 'Nachrichten (RSS) aktiv', rw),
+    'display.scrollSpeed': st('number', 'level', 'Lauftext-Tempo', {
+        ...rw,
+        unit: 'ms/px',
+        min: SCROLL_MIN,
+        max: SCROLL_MAX,
+        step: 1,
+        desc: 'Millisekunden pro Pixel - kleiner = schneller; gilt fuer alle Texte ohne eigenes Tempo',
+    }),
 
     text: { type: 'channel', common: { name: 'Texte' }, native: {} },
     'text.ticker': st('string', 'text', 'Lauftext senden', { ...rw, desc: 'Text einmal durchlaufen lassen' }),
@@ -106,15 +132,25 @@ const STATIC_OBJECTS = {
     'alerts.alarm': st('boolean', 'indicator.alarm', 'Alarm (Geruch) aktiv'),
     'alerts.ack': button('Stoerung quittieren', 'Summer aus, Stoerung als gesehen markieren'),
     'alerts.beep': st('string', 'state', 'Ton abspielen', { ...rw, states: BEEPS }),
+    'alerts.melody': st('string', 'text', 'Melodie abspielen (RTTTL)', {
+        ...rw,
+        desc: 'Klingelton-Zeile wie "Pling:d=16,o=6,b=200:c,e,g" - nur mit passivem Summer als Melodie',
+    }),
 
     services: { type: 'channel', common: { name: 'Dienste' }, native: {} },
     sensors: { type: 'channel', common: { name: 'Sensoren' }, native: {} },
     'sensors.alarm': st('string', 'text', 'Geruchsalarm', { desc: 'leer = kein Alarm' }),
     slaves: { type: 'channel', common: { name: 'Slaves' }, native: {} },
+    printers: { type: 'channel', common: { name: 'Klipper-Drucker' }, native: {} },
 
     control: { type: 'channel', common: { name: 'Steuerung' }, native: {} },
     'control.refresh': button('Jetzt abfragen'),
     'control.reboot': button('Display neu starten'),
+    'control.updateCheck': button('Nach neuer Firmware schauen', 'Fragt GitHub nach der neuesten Version'),
+    'control.updateInstall': button(
+        'Neue Firmware installieren',
+        'Laedt die neueste Version von GitHub, prueft sie und startet neu (rund eine Minute)',
+    ),
 };
 
 /** Datenpunkte je Dienst / Sensor / Slave */
@@ -149,6 +185,23 @@ const SLAVE_OBJECTS = {
         desc: 'Nur auf diesem Display; hat dort Vorrang vor dem gemeinsamen. Leer = beenden. Blinken wie text.prioBlink',
     }),
 };
+const PRINTER_OBJECTS = {
+    name: st('string', 'info.name', 'Name'),
+    reachable: st('boolean', 'indicator.reachable', 'Erreichbar'),
+    state: st('string', 'text', 'Zustand', { states: PRINTER_STATES }),
+    stateText: st('string', 'text', 'Zustand (Text)'),
+    printing: st('boolean', 'indicator.working', 'Druckt gerade'),
+    progress: st('number', 'value', 'Fortschritt', { unit: '%' }),
+    remain: st('string', 'text', 'Restzeit'),
+    file: st('string', 'text', 'Datei'),
+    nozzle: st('number', 'value.temperature', 'Duese', { unit: '°C' }),
+    nozzleTarget: st('number', 'value.temperature', 'Duese Soll', { unit: '°C' }),
+    bed: st('number', 'value.temperature', 'Bett', { unit: '°C' }),
+    bedTarget: st('number', 'value.temperature', 'Bett Soll', { unit: '°C' }),
+    layer: st('number', 'value', 'Schicht'),
+    layers: st('number', 'value', 'Schichten'),
+    error: st('string', 'text', 'Abruffehler', { desc: 'leer = ok' }),
+};
 /** Feld im JSON -> Datenpunkt */
 const SENSOR_FIELDS = {
     name: 'name',
@@ -160,6 +213,20 @@ const SENSOR_FIELDS = {
     alarm: 'smell',
     warm: 'warm',
     age: 'age',
+};
+const PRINTER_FIELDS = {
+    name: 'name',
+    state: 'state',
+    state_text: 'stateText',
+    progress: 'progress',
+    remain: 'remain',
+    file: 'file',
+    nozzle: 'nozzle',
+    nozzle_target: 'nozzleTarget',
+    bed: 'bed',
+    bed_target: 'bedTarget',
+    layer: 'layer',
+    layers: 'layers',
 };
 const SLAVE_FIELDS = {
     name: 'name',
@@ -286,6 +353,7 @@ class Statusdisplay extends utils.Adapter {
         this.subscribeStates('text.*');
         this.subscribeStates('alerts.ack');
         this.subscribeStates('alerts.beep');
+        this.subscribeStates('alerts.melody');
         this.subscribeStates('control.*');
         this.subscribeStates('slaves.*.prio');
 
@@ -460,6 +528,11 @@ class Statusdisplay extends utils.Adapter {
         await p('info.heapBlock', s.heap_block);
         await p('info.role', s.role);
         await p('info.serial', s.serial);
+        await p('info.board', s.board);
+        await p('info.load', s.load);
+        await p('info.fps', s.fps);
+        await p('info.updateAvailable', !!s.fw_latest);
+        await p('info.latestVersion', s.fw_latest || '');
 
         await p('display.mode', s.mode);
         await p('display.power', s.mode !== undefined ? s.mode !== 'off' : undefined);
@@ -473,6 +546,7 @@ class Statusdisplay extends utils.Adapter {
         await p('display.servicesOn', s.services_on);
         await p('display.textOn', s.text_on);
         await p('display.rssOn', s.rss_on);
+        await p('display.scrollSpeed', s.scroll_ms);
 
         await p('text.running', s.ticker || '');
         await p('text.prio', s.prio || '');
@@ -511,6 +585,25 @@ class Statusdisplay extends utils.Adapter {
                 if (d[f] !== undefined) {
                     await p(`${ch}.${id}`, d[f]);
                 }
+            }
+        }
+        for (const d of Array.isArray(s.klipper) ? s.klipper : []) {
+            const key = this.cleanId(String(d.name || '').toLowerCase());
+            if (!key) {
+                continue;
+            }
+            const ch = `printers.${key}`;
+            await this.ensureChannel(ch, d.name, PRINTER_OBJECTS);
+            await p(`${ch}.reachable`, !!d.reachable);
+            await p(`${ch}.error`, d.error || '');
+            await p(`${ch}.printing`, d.state === 'printing');
+            for (const [f, id] of Object.entries(PRINTER_FIELDS)) {
+                if (d[f] !== undefined) {
+                    await p(`${ch}.${id}`, d[f]);
+                }
+            }
+            if (d.state !== 'printing' && d.state !== 'paused') {
+                await p(`${ch}.remain`, '');
             }
         }
         for (const d of Array.isArray(s.slaves) ? s.slaves : []) {
@@ -697,6 +790,16 @@ class Statusdisplay extends utils.Adapter {
             case 'display.rssOn':
                 await c.cmd({ rss_on: bool(val) });
                 return bool(val);
+            case 'display.scrollSpeed': {
+                const n = Math.round(Number(val));
+                if (!Number.isFinite(n)) {
+                    throw new Error(`Zahl ${SCROLL_MIN}..${SCROLL_MAX} erwartet (ms pro Pixel)`);
+                }
+                const v = Math.min(SCROLL_MAX, Math.max(SCROLL_MIN, n));
+                await c.cmd({ scroll_ms: v });
+                this.remember({ scroll_ms: v });
+                return v;
+            }
             case 'text.ticker': {
                 const t = val === null || val === undefined ? '' : String(val);
                 if (t.trim()) {
@@ -742,9 +845,24 @@ class Statusdisplay extends utils.Adapter {
                 }
                 return name;
             }
+            case 'alerts.melody': {
+                const t = val === null || val === undefined ? '' : String(val).trim();
+                if (t) {
+                    await c.beep({ rtttl: t });
+                }
+                return t;
+            }
             case 'control.refresh':
                 await this.poll();
                 return true;
+            case 'control.updateCheck':
+                await c.online({ action: 'check' });
+                return true;
+            case 'control.updateInstall': {
+                const r = await c.online({ action: 'install' });
+                this.log.info(`Firmware-Update: ${(r && r.msg) || 'gestartet'}`);
+                return true;
+            }
             case 'control.reboot':
                 this.log.info('Display wird neu gestartet');
                 await c.reboot();

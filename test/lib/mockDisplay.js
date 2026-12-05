@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Nachbildung der REST-API des Statusdisplays (Firmware 3.16) fuer Tests.
+ * Nachbildung der REST-API des Statusdisplays (Firmware 3.29) fuer Tests.
  * Verhalten wie Web.cpp: X-API-Key / Basic-Auth, {"ok":false,"msg":..} mit HTTP 400.
  */
 const http = require('node:http');
@@ -19,6 +19,11 @@ function createMockDisplay(opts = {}) {
         heap_block: 90000,
         role: 'master',
         serial: 'A1B2C3',
+        board: 'XIAO ESP32-C6',
+        load: 8.5,
+        fps: 25,
+        scroll_ms: 30,
+        fw_latest: '3.30',
         mode: 'auto',
         screen: 'clock',
         brightness: 6,
@@ -41,11 +46,29 @@ function createMockDisplay(opts = {}) {
         faults: [{ key: 'svc:server', text: 'server: Fehler', alarm: false }],
         alarm: '',
         sensors: [{ serial: 'D4E5F6', name: 'Rack', chip: 'BME680', temp: 23.4, hum: 41, press: 1002.3, gas: 120.5, age: 3, alarm: false, warm: true }],
+        klipper: [
+            {
+                name: 'AM8 Heavy',
+                reachable: true,
+                state: 'printing',
+                state_text: 'druckt',
+                file: 'halter.gcode',
+                progress: 25,
+                remain: '1:00 h',
+                nozzle: 214.6,
+                nozzle_target: 215,
+                bed: 60,
+                bed_target: 60,
+                layer: 12,
+                layers: 80,
+            },
+        ],
         slaves: [{ serial: 'B7C8D9', name: 'Flur', online: true, paired: true, modules: 8, rssi: -60, fw: '3.18', outdated: false, led: 'g', prio: '' }],
     };
     const log = [];
     const svcValues = {};
     let beeps = [];
+    const online = [];
     const cfg = { apiKey: opts.apiKey || '', user: opts.user || '', pass: opts.pass || '' };
 
     const reply = (res, code, obj) => {
@@ -122,6 +145,12 @@ function createMockDisplay(opts = {}) {
                     st.prio = '';
                     st.prio_blink = false;
                 }
+                if (j.scroll_ms !== undefined) {
+                    if (typeof j.scroll_ms !== 'number' || j.scroll_ms < 10 || j.scroll_ms > 120) {
+                        return bad(res, 'scroll_ms: 10..120 ms pro Pixel');
+                    }
+                    st.scroll_ms = j.scroll_ms;
+                }
                 for (const k of ['services_on', 'text_on', 'rss_on']) {
                     if (typeof j[k] === 'boolean') {
                         st[k] = j[k];
@@ -161,11 +190,28 @@ function createMockDisplay(opts = {}) {
                     st.faults_pending = false;
                     return ok(res, 'quittiert');
                 }
+                if (typeof j.rtttl === 'string') {
+                    if (!/^[^:]*:[^:]*:.+/.test(j.rtttl)) {
+                        return bad(res, 'Melodie: Format Name:d=4,o=5,b=120:c,e,g');
+                    }
+                    beeps.push(`rtttl:${j.rtttl}`);
+                    return ok(res, 'GPIO 16');
+                }
                 if (typeof j.play === 'string') {
                     beeps.push(j.play);
                     return ok(res, 'GPIO 16');
                 }
                 return bad(res, 'unbekannt');
+            }
+            if (p === '/api/online' && req.method === 'POST') {
+                online.push(j.action || '');
+                if (j.action === 'check') {
+                    return ok(res, 'wird geprueft');
+                }
+                if (j.action === 'install') {
+                    return ok(res, `Update auf ${st.fw_latest} startet - das Geraet startet danach neu`);
+                }
+                return bad(res, 'action: check / install');
             }
             if (p === '/api/reboot') {
                 return ok(res);
@@ -206,6 +252,7 @@ function createMockDisplay(opts = {}) {
         get beeps() {
             return beeps;
         },
+        online,
         clearLog() {
             log.length = 0;
             beeps = [];

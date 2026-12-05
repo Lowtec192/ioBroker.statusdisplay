@@ -99,6 +99,44 @@ tests.integration(path.join(__dirname, '..'), {
                 expect(o.common.states.off).to.equal('Aus');
                 const s = await getS('display.mode');
                 expect(s.ack).to.equal(true);
+                expect(await get('info.board')).to.equal('XIAO ESP32-C6');
+                expect(await get('info.load')).to.equal(8.5);
+                expect(await get('info.updateAvailable')).to.equal(true);
+                expect(await get('info.latestVersion')).to.equal('3.30');
+                expect(await get('display.scrollSpeed')).to.equal(30);
+            });
+
+            it('Klipper-Drucker', async function () {
+                this.timeout(20000);
+                await until(async () => (await get('printers.am8_heavy.progress')) === 25);
+                expect(await get('printers.am8_heavy.state')).to.equal('printing');
+                expect(await get('printers.am8_heavy.printing')).to.equal(true);
+                expect(await get('printers.am8_heavy.remain')).to.equal('1:00 h');
+                expect(await get('printers.am8_heavy.nozzle')).to.equal(214.6);
+                expect(await get('printers.am8_heavy.error')).to.equal('');
+                const ch = await harness.objects.getObjectAsync(`${NS}.printers.am8_heavy`);
+                expect(ch.common.name).to.equal('AM8 Heavy');
+                mock.state.klipper[0].state = 'complete';
+                mock.state.klipper[0].progress = 100;
+                delete mock.state.klipper[0].remain;
+                await until(async () => (await get('printers.am8_heavy.printing')) === false);
+                expect(await get('printers.am8_heavy.remain')).to.equal('');
+            });
+
+            it('Lauftext-Tempo, Melodie, Firmware-Update', async function () {
+                this.timeout(20000);
+                await set('display.scrollSpeed', 5);
+                await until(async () => mock.state.scroll_ms === 10);
+                await until(async () => (await getS('display.scrollSpeed')).ack === true);
+                await set('alerts.melody', 'Pling:d=16,o=6,b=200:c,e,g');
+                await until(async () => mock.beeps.includes('rtttl:Pling:d=16,o=6,b=200:c,e,g'));
+                await harness.states.setStateAsync(`${NS}.info.lastError`, { val: '', ack: true });
+                await set('alerts.melody', 'kaputt');
+                await until(async () => /Melodie/.test(String(await get('info.lastError'))));
+                await set('control.updateCheck', true);
+                await until(async () => mock.online.includes('check'));
+                await set('control.updateInstall', true);
+                await until(async () => mock.online.includes('install'));
             });
 
             it('schickt zugeordnete Werte beim Start (mit Modus)', async function () {

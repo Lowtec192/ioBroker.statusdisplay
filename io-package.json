@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "statusdisplay",
-        "version": "0.0.2",
+        "version": "0.1.0",
         "news": {
+            "0.1.0": {
+                "en": "Klipper printers, firmware update from ioBroker, scroll speed, RTTTL melodies, load/board (display firmware 3.29)",
+                "de": "Klipper-Drucker, Firmware-Update aus ioBroker, Lauftext-Tempo, RTTTL-Melodien, Last/Board (Display-Firmware 3.29)",
+                "ru": "Klipper printers, firmware update from ioBroker, scroll speed, RTTTL melodies, load/board (display firmware 3.29)",
+                "pt": "Klipper printers, firmware update from ioBroker, scroll speed, RTTTL melodies, load/board (display firmware 3.29)",
+                "nl": "Klipper printers, firmware update from ioBroker, scroll speed, RTTTL melodies, load/board (display firmware 3.29)",
+                "fr": "Klipper printers, firmware update from ioBroker, scroll speed, RTTTL melodies, load/board (display firmware 3.29)",
+                "it": "Klipper printers, firmware update from ioBroker, scroll speed, RTTTL melodies, load/board (display firmware 3.29)",
+                "es": "Klipper printers, firmware update from ioBroker, scroll speed, RTTTL melodies, load/board (display firmware 3.29)",
+                "pl": "Klipper printers, firmware update from ioBroker, scroll speed, RTTTL melodies, load/board (display firmware 3.29)",
+                "uk": "Klipper printers, firmware update from ioBroker, scroll speed, RTTTL melodies, load/board (display firmware 3.29)",
+                "zh-cn": "Klipper printers, firmware update from ioBroker, scroll speed, RTTTL melodies, load/board (display firmware 3.29)"
+            },
             "0.0.2": {
                 "en": "Own priority text per slave (slaves.<serial>.prio, display firmware 3.18)",
                 "de": "Eigener Prioritätstext je Slave (slaves.<serial>.prio, Display-Firmware 3.18)",

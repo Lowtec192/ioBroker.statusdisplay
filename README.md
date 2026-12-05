@@ -73,7 +73,7 @@ Beschreibbare Datenpunkte sind fett. Nach einem Befehl holt der Adapter den Stat
 
 ### info
 
-`connection`, `version`, `build`, `ip`, `host`, `rssi` (dBm), `uptime` (s), `heap`, `heapBlock`, `role` (master/slave/solo), `serial`, `lastError`
+`connection`, `version`, `build`, `ip`, `host`, `rssi` (dBm), `uptime` (s), `heap`, `heapBlock`, `role` (master/slave/solo), `serial`, `lastError` – ab Display-Firmware 3.29 außerdem `board`, `load` (% Last der Hauptschleife), `fps`, `updateAvailable` und `latestVersion` (neuere Firmware auf GitHub)
 
 ### display
 
@@ -84,6 +84,7 @@ Beschreibbare Datenpunkte sind fett. Nach einem Befehl holt der Adapter den Stat
 | **brightness** | 0..15 – setzt eine feste Helligkeit (Zeitplan pausiert) |
 | **brightnessAuto** | `true` = Helligkeit wieder nach Zeitplan |
 | **servicesOn** / **textOn** / **rssOn** | Schalter „aktiv“ für Dienste, Lauftexte, Nachrichten |
+| **scrollSpeed** | Lauftext-Tempo in ms pro Pixel (10 = schnell … 120 = langsam), gilt für alle Texte ohne eigenes Tempo (ab 3.29) |
 | lit | LEDs leuchten gerade (`false` auch, wenn der Zeitplan ausschaltet) |
 | screen, page | aktuelle Ansicht / Seite |
 | scheduleOff, scheduleRule | Zeitplan hat ausgeschaltet / aktive Regel (-1 = Grundhelligkeit) |
@@ -100,7 +101,7 @@ Beschreibbare Datenpunkte sind fett. Nach einem Befehl holt der Adapter den Stat
 
 ### alerts
 
-`pending` (unquittiert), `count`, `text` (alle Störungen mit „ | “ getrennt), `list` (JSON), `alarm` (Geruchsalarm-Störung aktiv), **`ack`** (Taster: quittieren), **`beep`** (`info` / `ok` / `fehler` / `stoerung` / `alarm` abspielen)
+`pending` (unquittiert), `count`, `text` (alle Störungen mit „ | “ getrennt), `list` (JSON), `alarm` (Geruchsalarm-Störung aktiv), **`ack`** (Taster: quittieren), **`beep`** (`info` / `ok` / `fehler` / `stoerung` / `alarm` abspielen), **`melody`** (Klingelton-Zeile im RTTTL-Format abspielen, z. B. `Pling:d=16,o=6,b=200:c,e,g`; ein aktiver Summer piept nur den Rhythmus)
 
 ### services.\<name\>
 
@@ -114,11 +115,15 @@ Beschreibbare Datenpunkte sind fett. Nach einem Befehl holt der Adapter den Stat
 
 `name`, `online`, `paired`, `modules`, `rssi`, `firmware`, `outdated`, `led` (r/g/b/y/w), **`prio`** – eigener Prioritätstext nur für diesen Slave (ab Display-Firmware 3.18): hat dort Vorrang vor dem gemeinsamen `text.prio`, blinkt wie `text.prioBlink`, leer = beenden
 
+### printers.\<name\>
+
+Klipper-Drucker, die am Display eingetragen sind (ab Display-Firmware 3.29): `name`, `reachable`, `state` (standby/printing/paused/complete/cancelled/error), `stateText`, `printing`, `progress` (%), `remain` (z. B. „1:20 h“, leer wenn nicht gedruckt wird), `file`, `nozzle`/`nozzleTarget`, `bed`/`bedTarget` (°C), `layer`/`layers`, `error` (Abruffehler, leer = ok)
+
 ### control
 
-**`refresh`** (sofort abfragen), **`reboot`** (Display neu starten)
+**`refresh`** (sofort abfragen), **`reboot`** (Display neu starten), **`updateCheck`** (GitHub nach neuer Firmware fragen), **`updateInstall`** (neueste Firmware laden, prüfen und installieren – das Display startet danach neu)
 
-Kanäle für Dienste, Sensoren und Slaves legt der Adapter an, sobald sie auftauchen. Verschwundene werden nicht gelöscht – bei Bedarf im Objekte-Reiter von Hand entfernen.
+Kanäle für Dienste, Sensoren, Drucker und Slaves legt der Adapter an, sobald sie auftauchen. Verschwundene werden nicht gelöscht – bei Bedarf im Objekte-Reiter von Hand entfernen.
 
 ## Beispiele (JavaScript-Adapter, Blockly geht genauso)
 
@@ -153,6 +158,14 @@ Aufbau:
 - `test/lib/mockDisplay.js` – Nachbildung der REST-API für die Tests
 
 ## Changelog
+
+### 0.1.0 (2026-12-05)
+
+- Klipper-Drucker als `printers.<name>.*`
+- Firmware-Update aus ioBroker: `info.updateAvailable`, `info.latestVersion`, `control.updateCheck`, `control.updateInstall`
+- Lauftext-Tempo `display.scrollSpeed`, Melodie abspielen `alerts.melody`
+- `info.board`, `info.load`, `info.fps`
+- alles ab Display-Firmware 3.29; ältere Firmware lässt die neuen Datenpunkte einfach leer
 
 ### 0.0.2 (2026-11-28)
 

@@ -150,6 +150,20 @@ tests.integration(path.join(__dirname, '..'), {
                 await until(async () => (await get('timer.running')) === false);
             });
 
+            it('Taster', async function () {
+                this.timeout(20000);
+                await until(async () => (await get('buttons.b1.name')) === 'Flur');
+                const before = await getS('buttons.b1.pressed');
+                expect(before ? before.val : null).to.not.equal('long');
+                mock.state.buttons[0].count = 1;
+                mock.state.buttons[0].last = 'long';
+                await until(async () => (await get('buttons.b1.pressed')) === 'long');
+                const t1 = (await getS('buttons.b1.pressed')).ts;
+                mock.state.buttons[0].count = 2;
+                await until(async () => (await getS('buttons.b1.pressed')).ts > t1);
+                expect(await get('buttons.b1.count')).to.equal(2);
+            });
+
             it('Lauftext-Tempo, Melodie, Firmware-Update', async function () {
                 this.timeout(20000);
                 await set('display.scrollSpeed', 5);

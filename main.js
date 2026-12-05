@@ -5,7 +5,7 @@
  *
  * Spricht direkt die REST-API des Displays an:
  *   - holt alle <interval> s GET /api/status und legt alles als Datenpunkte ab
- *     (Anzeige, Stoerungen, Dienste, Sensoren, Slaves, Klipper-Drucker, Firmware-Update, Wetter, Muell, Timer)
+ *     (Anzeige, Stoerungen, Dienste, Sensoren, Slaves, Klipper-Drucker, Firmware-Update, Wetter, Muell, Timer, Taster)
  *   - nimmt Befehle ueber beschreibbare Datenpunkte entgegen (/api/cmd, /api/text, /api/beep, /api/online,
  *     /api/timer, /api/waste)
  *   - schickt Werte beliebiger ioBroker-Datenpunkte an Dienste des Displays (/api/svc/<name>)
@@ -143,6 +143,7 @@ const STATIC_OBJECTS = {
     'sensors.alarm': st('string', 'text', 'Geruchsalarm', { desc: 'leer = kein Alarm' }),
     slaves: { type: 'channel', common: { name: 'Slaves' }, native: {} },
     printers: { type: 'channel', common: { name: 'Klipper-Drucker' }, native: {} },
+    buttons: { type: 'channel', common: { name: 'Taster am Display' }, native: {} },
 
     weather: { type: 'channel', common: { name: 'Wetter (Open-Meteo)' }, native: {} },
     'weather.place': st('string', 'location', 'Ort'),
@@ -227,6 +228,14 @@ const SLAVE_OBJECTS = {
         ...rw,
         desc: 'Nur auf diesem Display; hat dort Vorrang vor dem gemeinsamen. Leer = beenden. Blinken wie text.prioBlink',
     }),
+};
+const BUTTON_OBJECTS = {
+    name: st('string', 'info.name', 'Name'),
+    pressed: st('string', 'button', 'Gedrueckt', {
+        states: { short: 'kurz', long: 'lang' },
+        desc: 'wird bei jedem Druck neu geschrieben (auch mit gleichem Wert) - fuer Skripte: on({id, change: "any"})',
+    }),
+    count: st('number', 'value', 'Anzahl seit dem Start'),
 };
 const PRINTER_OBJECTS = {
     name: st('string', 'info.name', 'Name'),
@@ -316,6 +325,8 @@ class Statusdisplay extends utils.Adapter {
         /** angelegte Kanaele (services.x, sensors.y, ...) */
         /** @type {Set<string>} angelegte Kanaele (services.x, sensors.y, ...) */
         this.known = new Set();
+        /** @type {Map<number, number>} Tasterzaehler der letzten Abfrage */
+        this.btnCount = new Map();
         /** Datenpunkt -> Dienste */
         /** @type {Map<string, Array<{key: string, mode: string}>>} Datenpunkt -> Dienste */
         this.svcMap = new Map();
@@ -672,6 +683,18 @@ class Statusdisplay extends utils.Adapter {
         await p('timer.remaining', tm.left || 0);
         await p('timer.duration', tm.duration || 0);
 
+        for (const b of Array.isArray(s.buttons) ? s.buttons : []) {
+            const ch = `buttons.b${b.n}`;
+            await this.ensureChannel(ch, b.name, BUTTON_OBJECTS);
+            await p(`${ch}.name`, b.name);
+            const before = this.btnCount.get(b.n);
+            this.btnCount.set(b.n, b.count);
+            // neuer Druck seit der letzten Abfrage (nicht beim ersten Mal und nicht nach einem Neustart des Displays)
+            if (before !== undefined && b.count > before && b.last) {
+                await this.setStateAsync(`${ch}.pressed`, { val: b.last, ack: true });
+            }
+            await p(`${ch}.count`, b.count);
+        }
         for (const d of Array.isArray(s.klipper) ? s.klipper : []) {
             const key = this.cleanId(String(d.name || '').toLowerCase());
             if (!key) {

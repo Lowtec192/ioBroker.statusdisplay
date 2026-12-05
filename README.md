@@ -127,6 +127,10 @@ Müllabfuhr aus dem Kalender des Displays (ab 3.30): `next` (Art), `nextDate`, `
 
 Kurzzeit-Timer am Display (ab 3.30): **`start`** (Dauer: Zahl = Minuten, oder `90s`, `5m`, `1h`, `4:30`), **`name`** (Name für den nächsten Start), `running`, `ringing`, `remaining` (s), `duration` (s), **`stop`**, **`ack`** (Klingeln beenden)
 
+### buttons.b\<n\>
+
+Taster am Display (ab Display-Firmware 3.31): `name`, `count` (seit dem Start des Displays), **`pressed`** = `short`/`long` – wird bei jedem neuen Druck geschrieben, auch mit gleichem Wert; in Skripten also mit `on({id: 'statusdisplay.0.buttons.b1.pressed', change: 'any'}, …)` reagieren. Weil der Adapter das Display abfragt, kommen mehrere Drücke zwischen zwei Abfragen als einer an (`count` zählt alle). Schneller geht es über MQTT `button/<n>`.
+
 ### printers.\<name\>
 
 Klipper-Drucker, die am Display eingetragen sind (ab Display-Firmware 3.29): `name`, `reachable`, `state` (standby/printing/paused/complete/cancelled/error), `stateText`, `printing`, `progress` (%), `remain` (z. B. „1:20 h“, leer wenn nicht gedruckt wird), `file`, `nozzle`/`nozzleTarget`, `bed`/`bedTarget` (°C), `layer`/`layers`, `error` (Abruffehler, leer = ok)
@@ -170,6 +174,10 @@ Aufbau:
 - `test/lib/mockDisplay.js` – Nachbildung der REST-API für die Tests
 
 ## Changelog
+
+### 0.3.0 (2026-12-05)
+
+- Taster am Display: `buttons.b<n>.pressed` / `count` / `name` (ab Display-Firmware 3.31)
 
 ### 0.2.0 (2026-12-05)
 

@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Nachbildung der REST-API des Statusdisplays (Firmware 3.30) fuer Tests.
+ * Nachbildung der REST-API des Statusdisplays (Firmware 3.31) fuer Tests.
  * Verhalten wie Web.cpp: X-API-Key / Basic-Auth, {"ok":false,"msg":..} mit HTTP 400.
  */
 const http = require('node:http');
@@ -65,6 +65,7 @@ function createMockDisplay(opts = {}) {
             sunset: '15:56',
         },
         waste: { reminder: 'Morgen: Gelbe Tonne', next: 'Gelbe Tonne', next_date: '2026-12-06', days: 1, when: 'morgen' },
+        buttons: [{ n: 1, name: 'Flur', count: 0 }],
         klipper: [
             {
                 name: 'AM8 Heavy',

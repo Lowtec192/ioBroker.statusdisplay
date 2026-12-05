@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "statusdisplay",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "news": {
+            "0.3.0": {
+                "en": "Buttons at the display (display firmware 3.31)",
+                "de": "Taster am Display (Display-Firmware 3.31)",
+                "ru": "Buttons at the display (display firmware 3.31)",
+                "pt": "Buttons at the display (display firmware 3.31)",
+                "nl": "Buttons at the display (display firmware 3.31)",
+                "fr": "Buttons at the display (display firmware 3.31)",
+                "it": "Buttons at the display (display firmware 3.31)",
+                "es": "Buttons at the display (display firmware 3.31)",
+                "pl": "Buttons at the display (display firmware 3.31)",
+                "uk": "Buttons at the display (display firmware 3.31)",
+                "zh-cn": "Buttons at the display (display firmware 3.31)"
+            },
             "0.2.0": {
                 "en": "Weather, waste collection reminder and kitchen timer (display firmware 3.30)",
                 "de": "Wetter, Müllabfuhr-Erinnerung und Kurzzeit-Timer (Display-Firmware 3.30)",

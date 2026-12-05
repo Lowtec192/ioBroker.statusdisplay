@@ -115,6 +115,18 @@ Beschreibbare Datenpunkte sind fett. Nach einem Befehl holt der Adapter den Stat
 
 `name`, `online`, `paired`, `modules`, `rssi`, `firmware`, `outdated`, `led` (r/g/b/y/w), **`prio`** – eigener Prioritätstext nur für diesen Slave (ab Display-Firmware 3.18): hat dort Vorrang vor dem gemeinsamen `text.prio`, blinkt wie `text.prioBlink`, leer = beenden
 
+### weather
+
+Wetter von Open-Meteo, wie am Display eingestellt (ab Display-Firmware 3.30): `place`, `temperature`, `feelsLike`, `humidity`, `wind`, `gusts` (km/h), `code` (WMO), `text`, `icon`, `todayMax`, `todayMin`, `todayText`, `rainProbability` (%), `rain` (mm), `sunrise`, `sunset`
+
+### waste
+
+Müllabfuhr aus dem Kalender des Displays (ab 3.30): `next` (Art), `nextDate`, `days`, `when` (heute/morgen/Wochentag), `reminder` (Text der Erinnerung am Display, leer = keine), `reminderActive`, **`ack`** (Erinnerung quittieren)
+
+### timer
+
+Kurzzeit-Timer am Display (ab 3.30): **`start`** (Dauer: Zahl = Minuten, oder `90s`, `5m`, `1h`, `4:30`), **`name`** (Name für den nächsten Start), `running`, `ringing`, `remaining` (s), `duration` (s), **`stop`**, **`ack`** (Klingeln beenden)
+
 ### printers.\<name\>
 
 Klipper-Drucker, die am Display eingetragen sind (ab Display-Firmware 3.29): `name`, `reachable`, `state` (standby/printing/paused/complete/cancelled/error), `stateText`, `printing`, `progress` (%), `remain` (z. B. „1:20 h“, leer wenn nicht gedruckt wird), `file`, `nozzle`/`nozzleTarget`, `bed`/`bedTarget` (°C), `layer`/`layers`, `error` (Abruffehler, leer = ok)
@@ -158,6 +170,10 @@ Aufbau:
 - `test/lib/mockDisplay.js` – Nachbildung der REST-API für die Tests
 
 ## Changelog
+
+### 0.2.0 (2026-12-05)
+
+- Wetter (`weather.*`), Müllabfuhr (`waste.*`, Erinnerung quittieren) und Kurzzeit-Timer (`timer.*`) – ab Display-Firmware 3.30
 
 ### 0.1.0 (2026-12-05)
 

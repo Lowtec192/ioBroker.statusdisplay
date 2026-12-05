@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Nachbildung der REST-API des Statusdisplays (Firmware 3.29) fuer Tests.
+ * Nachbildung der REST-API des Statusdisplays (Firmware 3.30) fuer Tests.
  * Verhalten wie Web.cpp: X-API-Key / Basic-Auth, {"ok":false,"msg":..} mit HTTP 400.
  */
 const http = require('node:http');
@@ -46,6 +46,25 @@ function createMockDisplay(opts = {}) {
         faults: [{ key: 'svc:server', text: 'server: Fehler', alarm: false }],
         alarm: '',
         sensors: [{ serial: 'D4E5F6', name: 'Rack', chip: 'BME680', temp: 23.4, hum: 41, press: 1002.3, gas: 120.5, age: 3, alarm: false, warm: true }],
+        weather: {
+            place: 'Chemnitz',
+            temp: 3.4,
+            feels: -0.6,
+            hum: 87,
+            wind: 14.8,
+            gust: 33.1,
+            code: 61,
+            text: 'leichter Regen',
+            icon: 'rain',
+            max: 4.6,
+            min: -1.2,
+            rain_prob: 80,
+            rain_mm: 3.2,
+            today_text: 'Regen',
+            sunrise: '07:51',
+            sunset: '15:56',
+        },
+        waste: { reminder: 'Morgen: Gelbe Tonne', next: 'Gelbe Tonne', next_date: '2026-12-06', days: 1, when: 'morgen' },
         klipper: [
             {
                 name: 'AM8 Heavy',
@@ -202,6 +221,39 @@ function createMockDisplay(opts = {}) {
                     return ok(res, 'GPIO 16');
                 }
                 return bad(res, 'unbekannt');
+            }
+            if (p === '/api/timer' && req.method === 'POST') {
+                if (j.action === 'stop') {
+                    delete st.timer;
+                    return ok(res);
+                }
+                if (j.action === 'ack') {
+                    if (st.timer) {
+                        st.timer.ringing = false;
+                    }
+                    return ok(res);
+                }
+                let sec = -1;
+                if (typeof j.min === 'number') {
+                    sec = Math.round(j.min * 60);
+                } else if (typeof j.time === 'string') {
+                    const m = /^(\d+)(s|m|h)?$/.exec(j.time.trim());
+                    if (m) {
+                        sec = +m[1] * (m[2] === 's' ? 1 : m[2] === 'h' ? 3600 : 60);
+                    }
+                }
+                if (sec < 1) {
+                    return bad(res, 'Dauer unlesbar (Beispiele: 10, 90s, 5m, 1h, 4:30)');
+                }
+                st.timer = { running: true, ringing: false, left: sec, duration: sec, name: j.name || '' };
+                return ok(res);
+            }
+            if (p === '/api/waste' && req.method === 'POST') {
+                if (j.action === 'ack') {
+                    st.waste.reminder = '';
+                    return ok(res);
+                }
+                return ok(res);
             }
             if (p === '/api/online' && req.method === 'POST') {
                 online.push(j.action || '');

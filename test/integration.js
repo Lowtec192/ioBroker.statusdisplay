@@ -123,6 +123,33 @@ tests.integration(path.join(__dirname, '..'), {
                 expect(await get('printers.am8_heavy.remain')).to.equal('');
             });
 
+            it('Wetter, Muellabfuhr, Timer', async function () {
+                this.timeout(20000);
+                await until(async () => (await get('weather.temperature')) === 3.4);
+                expect(await get('weather.text')).to.equal('leichter Regen');
+                expect(await get('weather.rainProbability')).to.equal(80);
+                expect(await get('weather.sunset')).to.equal('15:56');
+                expect(await get('waste.next')).to.equal('Gelbe Tonne');
+                expect(await get('waste.days')).to.equal(1);
+                expect(await get('waste.reminderActive')).to.equal(true);
+                await set('waste.ack', true);
+                await until(async () => (await get('waste.reminderActive')) === false);
+                expect(await get('timer.running')).to.equal(false);
+                await set('timer.name', 'Tee');
+                await until(async () => (await getS('timer.name')).ack === true);
+                await set('timer.start', 4);
+                await until(async () => (await get('timer.running')) === true);
+                expect(await get('timer.remaining')).to.equal(240);
+                expect(mock.state.timer.name).to.equal('Tee');
+                await set('timer.start', '90s');
+                await until(async () => (await get('timer.remaining')) === 90);
+                await harness.states.setStateAsync(`${NS}.info.lastError`, { val: '', ack: true });
+                await set('timer.start', 'irgendwann');
+                await until(async () => /Dauer unlesbar/.test(String(await get('info.lastError'))));
+                await set('timer.stop', true);
+                await until(async () => (await get('timer.running')) === false);
+            });
+
             it('Lauftext-Tempo, Melodie, Firmware-Update', async function () {
                 this.timeout(20000);
                 await set('display.scrollSpeed', 5);

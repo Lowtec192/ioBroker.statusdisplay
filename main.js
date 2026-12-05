@@ -5,8 +5,9 @@
  *
  * Spricht direkt die REST-API des Displays an:
  *   - holt alle <interval> s GET /api/status und legt alles als Datenpunkte ab
- *     (Anzeige, Stoerungen, Dienste, Sensoren, Slaves, Klipper-Drucker, Firmware-Update)
- *   - nimmt Befehle ueber beschreibbare Datenpunkte entgegen (/api/cmd, /api/text, /api/beep, /api/online)
+ *     (Anzeige, Stoerungen, Dienste, Sensoren, Slaves, Klipper-Drucker, Firmware-Update, Wetter, Muell, Timer)
+ *   - nimmt Befehle ueber beschreibbare Datenpunkte entgegen (/api/cmd, /api/text, /api/beep, /api/online,
+ *     /api/timer, /api/waste)
  *   - schickt Werte beliebiger ioBroker-Datenpunkte an Dienste des Displays (/api/svc/<name>)
  */
 
@@ -142,6 +143,48 @@ const STATIC_OBJECTS = {
     'sensors.alarm': st('string', 'text', 'Geruchsalarm', { desc: 'leer = kein Alarm' }),
     slaves: { type: 'channel', common: { name: 'Slaves' }, native: {} },
     printers: { type: 'channel', common: { name: 'Klipper-Drucker' }, native: {} },
+
+    weather: { type: 'channel', common: { name: 'Wetter (Open-Meteo)' }, native: {} },
+    'weather.place': st('string', 'location', 'Ort'),
+    'weather.temperature': st('number', 'value.temperature', 'Temperatur', { unit: '°C' }),
+    'weather.feelsLike': st('number', 'value.temperature.feelslike', 'Gefuehlte Temperatur', { unit: '°C' }),
+    'weather.humidity': st('number', 'value.humidity', 'Luftfeuchte', { unit: '%' }),
+    'weather.wind': st('number', 'value.speed.wind', 'Wind', { unit: 'km/h' }),
+    'weather.gusts': st('number', 'value.speed.wind.gust', 'Boeen', { unit: 'km/h' }),
+    'weather.code': st('number', 'value', 'Wettercode (WMO)'),
+    'weather.text': st('string', 'weather.state', 'Wetterlage'),
+    'weather.icon': st('string', 'text', 'Icon am Display'),
+    'weather.todayMax': st('number', 'value.temperature.max', 'Heute max.', { unit: '°C' }),
+    'weather.todayMin': st('number', 'value.temperature.min', 'Heute min.', { unit: '°C' }),
+    'weather.todayText': st('string', 'weather.state', 'Wetterlage heute'),
+    'weather.rainProbability': st('number', 'value.precipitation.chance', 'Regenwahrscheinlichkeit heute', {
+        unit: '%',
+    }),
+    'weather.rain': st('number', 'value.precipitation', 'Niederschlag heute', { unit: 'mm' }),
+    'weather.sunrise': st('string', 'text', 'Sonnenaufgang'),
+    'weather.sunset': st('string', 'text', 'Sonnenuntergang'),
+
+    waste: { type: 'channel', common: { name: 'Muellabfuhr' }, native: {} },
+    'waste.next': st('string', 'text', 'Naechste Abfuhr', { desc: 'Art(en), leer = keine bekannt' }),
+    'waste.nextDate': st('string', 'date', 'Datum der naechsten Abfuhr'),
+    'waste.days': st('number', 'value', 'Tage bis zur naechsten Abfuhr', { unit: 'd' }),
+    'waste.when': st('string', 'text', 'Wann (heute/morgen/Wochentag)'),
+    'waste.reminder': st('string', 'text', 'Erinnerung am Display', { desc: 'leer = keine' }),
+    'waste.reminderActive': st('boolean', 'indicator', 'Erinnerung aktiv'),
+    'waste.ack': button('Erinnerung quittieren'),
+
+    timer: { type: 'channel', common: { name: 'Kurzzeit-Timer' }, native: {} },
+    'timer.start': st('string', 'text', 'Timer starten', {
+        ...rw,
+        desc: 'Dauer: Zahl = Minuten, oder "90s", "5m", "1h", "4:30"; Name aus timer.name',
+    }),
+    'timer.name': st('string', 'text', 'Name fuer den naechsten Timer', { ...rw, def: '' }),
+    'timer.running': st('boolean', 'indicator.working', 'Timer laeuft'),
+    'timer.ringing': st('boolean', 'indicator.alarm', 'Timer klingelt'),
+    'timer.remaining': st('number', 'value.interval', 'Restzeit', { unit: 's' }),
+    'timer.duration': st('number', 'value.interval', 'Gestartete Dauer', { unit: 's' }),
+    'timer.stop': button('Timer anhalten'),
+    'timer.ack': button('Klingeln beenden'),
 
     control: { type: 'channel', common: { name: 'Steuerung' }, native: {} },
     'control.refresh': button('Jetzt abfragen'),
@@ -354,6 +397,11 @@ class Statusdisplay extends utils.Adapter {
         this.subscribeStates('alerts.ack');
         this.subscribeStates('alerts.beep');
         this.subscribeStates('alerts.melody');
+        this.subscribeStates('waste.ack');
+        this.subscribeStates('timer.start');
+        this.subscribeStates('timer.name');
+        this.subscribeStates('timer.stop');
+        this.subscribeStates('timer.ack');
         this.subscribeStates('control.*');
         this.subscribeStates('slaves.*.prio');
 
@@ -587,6 +635,43 @@ class Statusdisplay extends utils.Adapter {
                 }
             }
         }
+        const w = s.weather || {};
+        const WX = {
+            place: 'place',
+            temp: 'temperature',
+            feels: 'feelsLike',
+            hum: 'humidity',
+            wind: 'wind',
+            gust: 'gusts',
+            code: 'code',
+            text: 'text',
+            icon: 'icon',
+            max: 'todayMax',
+            min: 'todayMin',
+            today_text: 'todayText',
+            rain_prob: 'rainProbability',
+            rain_mm: 'rain',
+            sunrise: 'sunrise',
+            sunset: 'sunset',
+        };
+        for (const [f, id] of Object.entries(WX)) {
+            if (w[f] !== undefined) {
+                await p(`weather.${id}`, w[f]);
+            }
+        }
+        const ws = s.waste || {};
+        await p('waste.next', ws.next || '');
+        await p('waste.nextDate', ws.next_date || '');
+        await p('waste.days', typeof ws.days === 'number' ? ws.days : null);
+        await p('waste.when', ws.when || '');
+        await p('waste.reminder', ws.reminder || '');
+        await p('waste.reminderActive', !!ws.reminder);
+        const tm = s.timer || {};
+        await p('timer.running', !!tm.running);
+        await p('timer.ringing', !!tm.ringing);
+        await p('timer.remaining', tm.left || 0);
+        await p('timer.duration', tm.duration || 0);
+
         for (const d of Array.isArray(s.klipper) ? s.klipper : []) {
             const key = this.cleanId(String(d.name || '').toLowerCase());
             if (!key) {
@@ -852,6 +937,27 @@ class Statusdisplay extends utils.Adapter {
                 }
                 return t;
             }
+            case 'timer.name':
+                return val === null || val === undefined ? '' : String(val);
+            case 'timer.start': {
+                if (val === null || val === undefined || String(val).trim() === '') {
+                    return undefined;
+                }
+                const nm = await this.getStateAsync('timer.name');
+                const name = nm && nm.val ? String(nm.val) : '';
+                const body = typeof val === 'number' ? { min: val, name } : { time: String(val).trim(), name };
+                await c.timer(body);
+                return typeof val === 'number' ? String(val) : String(val).trim();
+            }
+            case 'timer.stop':
+                await c.timer({ action: 'stop' });
+                return true;
+            case 'timer.ack':
+                await c.timer({ action: 'ack' });
+                return true;
+            case 'waste.ack':
+                await c.waste({ action: 'ack' });
+                return true;
             case 'control.refresh':
                 await this.poll();
                 return true;

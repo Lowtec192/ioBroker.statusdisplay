@@ -4,6 +4,7 @@ const path = require('path');
 const { expect } = require('chai');
 const { tests } = require('@iobroker/testing');
 const { createMockDisplay } = require('./lib/mockDisplay');
+const dgram = require('node:dgram');
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -27,7 +28,8 @@ async function until(cond, ms = 8000) {
 tests.integration(path.join(__dirname, '..'), {
     defineAdditionalTests({ suite }) {
         suite('gegen ein nachgebildetes Display', getHarness => {
-            let harness, mock, port;
+            let harness, mock, port, udpRx, udpPort, mxListen;
+            const udpGot = [];
             const NS = 'statusdisplay.0';
             const get = async id => {
                 const s = await harness.states.getStateAsync(`${NS}.${id}`);
@@ -40,6 +42,12 @@ tests.integration(path.join(__dirname, '..'), {
                 this.timeout(60000);
                 mock = createMockDisplay();
                 port = await mock.listen();
+                // Matrix-Sync: Adapter sendet an udpPort (hier empfangen), hoert auf mxListen
+                udpRx = dgram.createSocket('udp4');
+                udpRx.on('message', b => udpGot.push(JSON.parse(b.toString())));
+                await new Promise(r => udpRx.bind(0, '127.0.0.1', () => r()));
+                udpPort = udpRx.address().port;
+                mxListen = udpPort + 1;
                 harness = getHarness();
                 // fremde Datenpunkte, die ans Display gehen sollen
                 for (const [id, type] of [
@@ -65,6 +73,10 @@ tests.integration(path.join(__dirname, '..'), {
                         interval: 2,
                         resend: 3,
                         timeout: 2,
+                        matrixEnabled: true,
+                        matrixAddress: '127.0.0.1',
+                        matrixPort: udpPort,
+                        matrixListenPort: mxListen,
                         services: [
                             { enabled: true, state: '0_userdata.0.temp', service: 'temp', mode: 'auto' },
                             { enabled: true, state: '0_userdata.0.server', service: 'server', mode: 'status' },
@@ -76,7 +88,14 @@ tests.integration(path.join(__dirname, '..'), {
                 });
                 await harness.startAdapterAndWait(true);
             });
-            after(() => mock && mock.close());
+            after(() => {
+                if (mock) {
+                    mock.close();
+                }
+                if (udpRx) {
+                    udpRx.close();
+                }
+            });
 
             it('liest den Status und legt Datenpunkte an', async function () {
                 this.timeout(20000);
@@ -148,6 +167,31 @@ tests.integration(path.join(__dirname, '..'), {
                 await until(async () => /Dauer unlesbar/.test(String(await get('info.lastError'))));
                 await set('timer.stop', true);
                 await until(async () => (await get('timer.running')) === false);
+            });
+
+            it('Matrix-Sync: Start/Stopp senden und von Geraeten uebernehmen', async function () {
+                this.timeout(20000);
+                await until(async () => (await get('matrix.active')) === false);
+                await set('matrix.duration', 0);
+                await set('matrix.speed', 150);
+                await until(async () => (await getS('matrix.speed')).ack === true);
+                await set('matrix.active', true);
+                await until(async () => udpGot.filter(p => p.cmd === 'start').length === 3);
+                const st = udpGot.find(p => p.cmd === 'start');
+                expect(st).to.include({ p: 'mx', v: 1, dur: 0, spd: 150, dens: 60, grp: '*', src: `iobroker.${NS}` });
+                expect(st.t0).to.be.within(Date.now() - 3000, Date.now() + 600);
+                await until(async () => (await getS('matrix.active')).ack === true && (await get('matrix.active')) === true);
+                await set('matrix.active', false);
+                await until(async () => udpGot.filter(p => p.cmd === 'stop' && p.id === st.id).length === 3);
+                await until(async () => (await getS('matrix.active')).ack === true && (await get('matrix.active')) === false);
+                // ein Geraet startet und stoppt
+                const tx = dgram.createSocket('udp4');
+                const send = o => new Promise(r => tx.send(JSON.stringify({ p: 'mx', v: 1, ...o }), mxListen, '127.0.0.1', () => r()));
+                await send({ cmd: 'start', id: 'abcd1234', t0: Date.now(), dur: 0, seed: 1, src: 'bedienteil' });
+                await until(async () => (await get('matrix.active')) === true && (await get('matrix.source')) === 'bedienteil');
+                await send({ cmd: 'stop', id: 'abcd1234' });
+                await until(async () => (await get('matrix.active')) === false);
+                tx.close();
             });
 
             it('Taster', async function () {

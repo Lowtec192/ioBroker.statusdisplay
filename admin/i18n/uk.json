@@ -28,5 +28,15 @@
     "text": "text",
     "status (true = ok)": "status (true = ok)",
     "status inverted (true = error)": "status inverted (true = error)",
-    "automatic: numbers as value, true/false as ok/error, everything else as text. Status: true / numbers not 0 / \"ok\" = ok, \"warn\" = warning, false / 0 / \"err\" = error. Inverted is meant for \"fault active\" states.": "automatic: numbers as value, true/false as ok/error, everything else as text. Status: true / numbers not 0 / \"ok\" = ok, \"warn\" = warning, false / 0 / \"err\" = error. Inverted is meant for \"fault active\" states."
+    "automatic: numbers as value, true/false as ok/error, everything else as text. Status: true / numbers not 0 / \"ok\" = ok, \"warn\" = warning, false / 0 / \"err\" = error. Inverted is meant for \"fault active\" states.": "automatic: numbers as value, true/false as ok/error, everything else as text. Status: true / numbers not 0 / \"ok\" = ok, \"warn\" = warning, false / 0 / \"err\" = error. Inverted is meant for \"fault active\" states.",
+    "Digital rain": "Digital rain",
+    "Matrix sync: the adapter sends start/stop of the digital rain to all devices in the network (UDP multicast 239.255.77.1:7701) and listens, so matrix.active also follows devices. Datapoints in the channel matrix. If ioBroker runs in Docker, host networking is required.": "Matrix sync: the adapter sends start/stop of the digital rain to all devices in the network (UDP multicast 239.255.77.1:7701) and listens, so matrix.active also follows devices. Datapoints in the channel matrix. If ioBroker runs in Docker, host networking is required.",
+    "Matrix sync active": "Matrix sync active",
+    "Broadcast instead of multicast": "Broadcast instead of multicast",
+    "If the router or a repeater filters multicast. All devices must use the same setting.": "If the router or a repeater filters multicast. All devices must use the same setting.",
+    "Network name": "Network name",
+    "Empty = default. Devices only accept packets with exactly the same name (e.g. to separate test devices).": "Empty = default. Devices only accept packets with exactly the same name (e.g. to separate test devices).",
+    "Target address": "Target address",
+    "Empty = 239.255.77.1 (multicast) or 255.255.255.255 (broadcast)": "Empty = 239.255.77.1 (multicast) or 255.255.255.255 (broadcast)",
+    "Port": "Port"
 }

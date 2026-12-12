@@ -254,6 +254,81 @@
                     "xl": 12
                 }
             }
+        },
+        "tabMatrix": {
+            "type": "panel",
+            "label": "Digital rain",
+            "items": {
+                "mxInfo": {
+                    "type": "staticText",
+                    "text": "Matrix sync: the adapter sends start/stop of the digital rain to all devices in the network (UDP multicast 239.255.77.1:7701) and listens, so matrix.active also follows devices. Datapoints in the channel matrix. If ioBroker runs in Docker, host networking is required.",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "matrixEnabled": {
+                    "type": "checkbox",
+                    "label": "Matrix sync active",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "matrixBroadcast": {
+                    "type": "checkbox",
+                    "label": "Broadcast instead of multicast",
+                    "help": "If the router or a repeater filters multicast. All devices must use the same setting.",
+                    "hidden": "!data.matrixEnabled",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "matrixNet": {
+                    "type": "text",
+                    "label": "Network name",
+                    "help": "Empty = default. Devices only accept packets with exactly the same name (e.g. to separate test devices).",
+                    "maxLength": 16,
+                    "hidden": "!data.matrixEnabled",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
+                "matrixAddress": {
+                    "type": "text",
+                    "label": "Target address",
+                    "help": "Empty = 239.255.77.1 (multicast) or 255.255.255.255 (broadcast)",
+                    "hidden": "!data.matrixEnabled",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
+                "matrixPort": {
+                    "type": "number",
+                    "label": "Port",
+                    "min": 1,
+                    "max": 65535,
+                    "hidden": "!data.matrixEnabled",
+                    "xs": 12,
+                    "sm": 3,
+                    "md": 2,
+                    "lg": 2,
+                    "xl": 2
+                }
+            }
         }
     }
 }

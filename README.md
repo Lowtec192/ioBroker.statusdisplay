@@ -127,6 +127,22 @@ Müllabfuhr aus dem Kalender des Displays (ab 3.30): `next` (Art), `nextDate`, `
 
 Kurzzeit-Timer am Display (ab 3.30): **`start`** (Dauer: Zahl = Minuten, oder `90s`, `5m`, `1h`, `4:30`), **`name`** (Name für den nächsten Start), `running`, `ringing`, `remaining` (s), `duration` (s), **`stop`**, **`ack`** (Klingeln beenden)
 
+### matrix
+
+Digitaler Regen auf allen Geräten gleichzeitig (Statusdisplays ab Firmware 3.34, Bedienteil, Wandpanel) – Protokoll in [docs/matrix-sync.md](docs/matrix-sync.md). Der Adapter sendet selbst per UDP (Multicast `239.255.77.1:7701`, wahlweise Broadcast) und hört mit; ein eingetragenes Display braucht es dafür nicht.
+
+| Datenpunkt | Wirkung |
+|---|---|
+| **`active`** | `true` sendet `start`, `false` sendet `stop`. Startet oder stoppt ein Gerät den Regen, folgt der Datenpunkt (mit `ack`); nach Ablauf der Dauer wird er `false`. |
+| **`duration`** | Dauer für den nächsten Start in s, `0` = bis Stopp (Standard 60) |
+| **`speed`** / **`density`** | Tempo 25–400 % / Dichte 1–100 % |
+| **`color`** | Grundfarbe `#rrggbb` (für Farbdisplays) |
+| **`text`** | Text im Regen (max. 32 Byte, nur Geräte, die Text zeigen) |
+| **`group`** | `*` = alle Geräte, sonst z. B. `rack` |
+| `source` | wer zuletzt gestartet hat |
+
+Instanz-Einstellungen → **Digitaler Regen**: an/aus, Broadcast statt Multicast, Netzname (trennt z. B. Testgeräte), Zieladresse/Port. Läuft ioBroker in Docker, braucht es Host-Netzwerk – Multicast geht nicht durch das Bridge-Netz.
+
 ### buttons.b\<n\>
 
 Taster am Display (ab Display-Firmware 3.31): `name`, `count` (seit dem Start des Displays), **`pressed`** = `short`/`long` – wird bei jedem neuen Druck geschrieben, auch mit gleichem Wert; in Skripten also mit `on({id: 'statusdisplay.0.buttons.b1.pressed', change: 'any'}, …)` reagieren. Weil der Adapter das Display abfragt, kommen mehrere Drücke zwischen zwei Abfragen als einer an (`count` zählt alle). Schneller geht es über MQTT `button/<n>`.
@@ -174,6 +190,10 @@ Aufbau:
 - `test/lib/mockDisplay.js` – Nachbildung der REST-API für die Tests
 
 ## Changelog
+
+### 0.4.0 (2026-12-12)
+
+- Matrix-Sync: Kanal `matrix` – digitalen Regen auf allen Geräten starten/stoppen (UDP, Protokoll docs/matrix-sync.md), folgt Starts/Stopps der Geräte
 
 ### 0.3.0 (2026-12-05)
 

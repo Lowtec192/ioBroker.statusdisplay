@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "statusdisplay",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "news": {
+            "0.4.0": {
+                "en": "Matrix sync: start/stop the digital rain on all devices, follows devices (display firmware 3.34)",
+                "de": "Matrix-Sync: digitalen Regen auf allen Geräten starten/stoppen, folgt den Geräten (Display-Firmware 3.34)",
+                "ru": "Matrix sync: start/stop the digital rain on all devices, follows devices (display firmware 3.34)",
+                "pt": "Matrix sync: start/stop the digital rain on all devices, follows devices (display firmware 3.34)",
+                "nl": "Matrix sync: start/stop the digital rain on all devices, follows devices (display firmware 3.34)",
+                "fr": "Matrix sync: start/stop the digital rain on all devices, follows devices (display firmware 3.34)",
+                "it": "Matrix sync: start/stop the digital rain on all devices, follows devices (display firmware 3.34)",
+                "es": "Matrix sync: start/stop the digital rain on all devices, follows devices (display firmware 3.34)",
+                "pl": "Matrix sync: start/stop the digital rain on all devices, follows devices (display firmware 3.34)",
+                "uk": "Matrix sync: start/stop the digital rain on all devices, follows devices (display firmware 3.34)",
+                "zh-cn": "Matrix sync: start/stop the digital rain on all devices, follows devices (display firmware 3.34)"
+            },
             "0.3.0": {
                 "en": "Buttons at the display (display firmware 3.31)",
                 "de": "Taster am Display (Display-Firmware 3.31)",
@@ -143,7 +156,13 @@
         "interval": 10,
         "resend": 60,
         "timeout": 5,
-        "services": []
+        "services": [],
+        "matrixEnabled": true,
+        "matrixBroadcast": false,
+        "matrixNet": "",
+        "matrixAddress": "",
+        "matrixPort": 7701,
+        "matrixListenPort": 0
     },
     "objects": [],
     "instanceObjects": [

@@ -8,6 +8,7 @@
  *     (Anzeige, Stoerungen, Dienste, Sensoren, Slaves, Klipper-Drucker, Firmware-Update, Wetter, Muell, Timer, Taster)
  *   - nimmt Befehle ueber beschreibbare Datenpunkte entgegen (/api/cmd, /api/text, /api/beep, /api/online,
  *     /api/timer, /api/waste)
+ *   - Matrix-Sync ("digitaler Regen", docs/matrix-sync.md): sendet start/stop selbst per UDP und hoert mit
  *   - schickt Werte beliebiger ioBroker-Datenpunkte an Dienste des Displays (/api/svc/<name>)
  */
 
@@ -31,6 +32,7 @@ const PRINTER_STATES = {
 /** Lauftext-Tempo (ms pro Pixel), wie SCROLL_MIN/SCROLL_MAX in der Firmware */
 const SCROLL_MIN = 10;
 const SCROLL_MAX = 120;
+const { MatrixSync } = require('./lib/matrix');
 
 /**
  * @param {ioBroker.CommonType} type Typ
@@ -187,6 +189,26 @@ const STATIC_OBJECTS = {
     'timer.stop': button('Timer anhalten'),
     'timer.ack': button('Klingeln beenden'),
 
+    matrix: { type: 'channel', common: { name: 'Digitaler Regen (Matrix-Sync)' }, native: {} },
+    'matrix.active': st('boolean', 'switch', 'Regen laeuft', {
+        ...rw,
+        desc: 'true sendet start, false sendet stop (an alle Geraete); Geraete melden ihren Start/Stopp zurueck',
+    }),
+    'matrix.duration': st('number', 'level', 'Dauer fuer den naechsten Start', {
+        ...rw,
+        unit: 's',
+        min: 0,
+        max: 3600,
+        def: 60,
+        desc: '0 = bis stop',
+    }),
+    'matrix.speed': st('number', 'level', 'Tempo', { ...rw, unit: '%', min: 25, max: 400, def: 100 }),
+    'matrix.density': st('number', 'level', 'Dichte', { ...rw, unit: '%', min: 1, max: 100, def: 60 }),
+    'matrix.color': st('string', 'level.color.rgb', 'Grundfarbe (Farbdisplays)', { ...rw, def: '#00ff41' }),
+    'matrix.text': st('string', 'text', 'Text im Regen (geraetespezifisch, max. 32 Byte)', { ...rw, def: '' }),
+    'matrix.group': st('string', 'text', 'Gruppe', { ...rw, def: '*', desc: '* = alle Geraete, sonst z. B. rack' }),
+    'matrix.source': st('string', 'text', 'Gestartet von'),
+
     control: { type: 'channel', common: { name: 'Steuerung' }, native: {} },
     'control.refresh': button('Jetzt abfragen'),
     'control.reboot': button('Display neu starten'),
@@ -305,6 +327,8 @@ class Statusdisplay extends utils.Adapter {
 
         /** @type {DisplayClient|null} */
         this.client = null;
+        /** @type {import("./lib/matrix").MatrixSync | null} */
+        this.mx = null;
         this.resolver = makeResolver();
         /** @type {ioBroker.Timeout|undefined} */
         this.pollTimer = undefined;
@@ -313,8 +337,23 @@ class Statusdisplay extends utils.Adapter {
         this.polling = false;
         this.pollAgain = false;
         this.stopped = false;
-        /** @type {{host: string, apiKey: string, user: string, password: string, interval: number, resend: number, timeout: number, services: any[]}} */
-        this.cfg = { host: '', apiKey: '', user: '', password: '', interval: 10, resend: 60, timeout: 5, services: [] };
+        /** @type {{host: string, apiKey: string, user: string, password: string, interval: number, resend: number, timeout: number, services: any[], matrixEnabled: boolean, matrixBroadcast: boolean, matrixNet: string, matrixAddress: string, matrixPort: number, matrixListenPort: number}} */
+        this.cfg = {
+            host: '',
+            apiKey: '',
+            user: '',
+            password: '',
+            interval: 10,
+            resend: 60,
+            timeout: 5,
+            services: [],
+            matrixEnabled: true,
+            matrixBroadcast: false,
+            matrixNet: '',
+            matrixAddress: '',
+            matrixPort: 7701,
+            matrixListenPort: 0,
+        };
         /** @type {boolean|null} */
         this.online = null;
         this.failStreak = 0;
@@ -353,6 +392,12 @@ class Statusdisplay extends utils.Adapter {
             resend: num(c.resend, 60, 0, 86400),
             timeout: num(c.timeout, 5, 1, 30),
             services: Array.isArray(c.services) ? c.services : [],
+            matrixEnabled: c.matrixEnabled !== false,
+            matrixBroadcast: !!c.matrixBroadcast,
+            matrixNet: String(c.matrixNet || '').trim(),
+            matrixAddress: String(c.matrixAddress || '').trim(),
+            matrixPort: num(c.matrixPort, 7701, 1, 65535),
+            matrixListenPort: num(c.matrixListenPort, 0, 0, 65535),
         };
         this.svcMap.clear();
         for (const row of this.cfg.services) {
@@ -389,6 +434,10 @@ class Statusdisplay extends utils.Adapter {
         }
         // Kanaele fuer Dienste/Sensoren/Slaves legt applyStatus() einmal je Lauf an (extendObject),
         // so bekommen auch vorhandene Kanaele nach einem Update neue Datenpunkte
+
+        // Matrix-Sync geht auch ohne eingetragenes Display (spricht alle Geraete im Netz an)
+        this.subscribeStates('matrix.*');
+        await this.startMatrix();
 
         if (!this.cfg.host) {
             this.log.warn('Keine Adresse eingestellt - bitte in den Instanz-Einstellungen eintragen (oder "Suchen")');
@@ -430,6 +479,85 @@ class Statusdisplay extends utils.Adapter {
         if (this.cfg.resend && this.svcMap.size) {
             this.resendTimer = this.setInterval(() => this.pushAll(), this.cfg.resend * 1000);
         }
+    }
+
+    // ------------------------------------------------------------------ Matrix-Sync
+
+    /** UDP oeffnen und Ereignisse auf matrix.* abbilden */
+    async startMatrix() {
+        if (!this.cfg.matrixEnabled) {
+            return;
+        }
+        this.mx = new MatrixSync({
+            broadcast: this.cfg.matrixBroadcast,
+            address: this.cfg.matrixAddress || undefined,
+            port: this.cfg.matrixPort,
+            listenPort: this.cfg.matrixListenPort || undefined,
+            net: this.cfg.matrixNet,
+            src: `iobroker.${this.namespace}`,
+            log: m => this.log.debug(`Matrix: ${m}`),
+        });
+        this.mx.on('start', async p => {
+            await this.setState('matrix.active', true, true);
+            await this.setState('matrix.source', String(p.src || ''), true);
+        });
+        const off = async () => this.setState('matrix.active', false, true);
+        this.mx.on('stop', off);
+        this.mx.on('end', off);
+        try {
+            await this.mx.open();
+            this.log.info(
+                `Matrix-Sync: ${this.cfg.matrixBroadcast ? 'Broadcast' : 'Multicast'} ${this.mx.address}:${this.mx.port}${
+                    this.cfg.matrixNet ? `, Netz "${this.cfg.matrixNet}"` : ''
+                }`,
+            );
+        } catch (e) {
+            this.log.warn(
+                `Matrix-Sync: UDP-Port ${this.mx.listenPort} geht nicht (${/** @type {Error} */ (e).message}) - laeuft ioBroker in Docker, braucht es Host-Netzwerk`,
+            );
+            this.mx = null;
+        }
+        const a = await this.getStateAsync('matrix.active');
+        if (!a || a.val === null) {
+            await this.setState('matrix.active', false, true);
+        }
+    }
+
+    /**
+     * matrix.* geschrieben.
+     *
+     * @param {string} rel Datenpunkt
+     * @param {any} val Wert
+     * @param {(v: any) => boolean} bool Umwandlung
+     * @returns {Promise<any>} Wert fuer ack
+     */
+    async matrixCommand(rel, val, bool) {
+        if (rel !== 'matrix.active') {
+            return rel === 'matrix.source' ? undefined : val; // Einstellungen fuer den naechsten Start
+        }
+        if (!this.mx) {
+            throw new Error('Matrix-Sync ist aus oder der UDP-Port ging nicht (Instanz-Einstellungen/Log)');
+        }
+        if (bool(val)) {
+            const get = async (id, def) => {
+                const s = await this.getStateAsync(id);
+                return s && s.val !== null && s.val !== undefined ? s.val : def;
+            };
+            const p = this.mx.start({
+                dur: Number(await get('matrix.duration', 60)),
+                spd: Number(await get('matrix.speed', 100)),
+                dens: Number(await get('matrix.density', 60)),
+                col: String(await get('matrix.color', '#00ff41')),
+                txt: String(await get('matrix.text', '')),
+                grp: String(await get('matrix.group', '*')) || '*',
+            });
+            this.log.info(
+                `Matrix: Start ${p.id} (${p.dur ? `${p.dur} s` : 'bis Stopp'}, Tempo ${p.spd} %, Dichte ${p.dens} %)`,
+            );
+            return undefined; // matrix.active setzt das eigene Startpaket (mit ack)
+        }
+        this.mx.stop();
+        return false;
     }
 
     // ------------------------------------------------------------------ Abfrage
@@ -821,7 +949,7 @@ class Statusdisplay extends utils.Adapter {
             await this.setStateAsync('info.lastError', `${rel}: ${msg}`, true);
         }
         // Anzeige gleich wieder abholen, damit die Datenpunkte stimmen
-        if (rel !== 'control.refresh') {
+        if (rel !== 'control.refresh' && !rel.startsWith('matrix.')) {
             this.pollSoon(300);
         }
     }
@@ -848,11 +976,14 @@ class Statusdisplay extends utils.Adapter {
      * @returns {Promise<any>} Wert zum Bestaetigen (undefined = nicht bestaetigen)
      */
     async command(rel, val) {
+        const bool = v => v === true || v === 1 || v === 'true' || v === '1' || v === 'on';
+        if (rel.startsWith('matrix.')) {
+            return this.matrixCommand(rel, val, bool);
+        }
         const c = this.client;
         if (!c) {
             throw new Error('keine Verbindung eingerichtet');
         }
-        const bool = v => v === true || v === 1 || v === 'true' || v === '1' || v === 'on';
         switch (rel) {
             case 'display.power': {
                 const on = bool(val);
@@ -1108,6 +1239,9 @@ class Statusdisplay extends utils.Adapter {
             }
             if (this.client) {
                 this.client.close();
+            }
+            if (this.mx) {
+                this.mx.close();
             }
             this.setState('info.connection', false, true);
             callback();

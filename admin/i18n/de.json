@@ -28,5 +28,15 @@
     "text": "Text",
     "status (true = ok)": "Zustand (true = ok)",
     "status inverted (true = error)": "Zustand umgekehrt (true = Fehler)",
-    "automatic: numbers as value, true/false as ok/error, everything else as text. Status: true / numbers not 0 / \"ok\" = ok, \"warn\" = warning, false / 0 / \"err\" = error. Inverted is meant for \"fault active\" states.": "automatisch: Zahlen als Wert, true/false als ok/Fehler, alles andere als Text. Zustand: true / Zahl ungleich 0 / „ok“ = ok, „warn“ = Warnung, false / 0 / „err“ = Fehler. Umgekehrt ist für Datenpunkte wie „Störung aktiv“ gedacht."
+    "automatic: numbers as value, true/false as ok/error, everything else as text. Status: true / numbers not 0 / \"ok\" = ok, \"warn\" = warning, false / 0 / \"err\" = error. Inverted is meant for \"fault active\" states.": "automatisch: Zahlen als Wert, true/false als ok/Fehler, alles andere als Text. Zustand: true / Zahl ungleich 0 / „ok“ = ok, „warn“ = Warnung, false / 0 / „err“ = Fehler. Umgekehrt ist für Datenpunkte wie „Störung aktiv“ gedacht.",
+    "Digital rain": "Digitaler Regen",
+    "Matrix sync: the adapter sends start/stop of the digital rain to all devices in the network (UDP multicast 239.255.77.1:7701) and listens, so matrix.active also follows devices. Datapoints in the channel matrix. If ioBroker runs in Docker, host networking is required.": "Matrix-Sync: Der Adapter sendet Start/Stopp des digitalen Regens an alle Geräte im Netz (UDP-Multicast 239.255.77.1:7701) und hört mit, damit matrix.active auch Starts und Stopps der Geräte zeigt. Datenpunkte im Kanal matrix. Läuft ioBroker in Docker, ist Host-Netzwerk nötig.",
+    "Matrix sync active": "Matrix-Sync aktiv",
+    "Broadcast instead of multicast": "Broadcast statt Multicast",
+    "If the router or a repeater filters multicast. All devices must use the same setting.": "Falls Router oder Repeater Multicast filtern. Alle Geräte müssen dieselbe Einstellung haben.",
+    "Network name": "Netzname",
+    "Empty = default. Devices only accept packets with exactly the same name (e.g. to separate test devices).": "Leer = Standard. Geräte nehmen nur Pakete mit genau diesem Namen an (z. B. um Testgeräte zu trennen).",
+    "Target address": "Zieladresse",
+    "Empty = 239.255.77.1 (multicast) or 255.255.255.255 (broadcast)": "Leer = 239.255.77.1 (Multicast) bzw. 255.255.255.255 (Broadcast)",
+    "Port": "Port"
 }
